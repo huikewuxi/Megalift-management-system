@@ -86,7 +86,14 @@ input[type=number]::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
   padding:22px 18px calc(22px + env(safe-area-inset-bottom));
   max-height:88vh;overflow:auto}
 .sheet h2{margin:0 0 4px;font-size:17px;font-weight:700}
-.sheet .sub{margin:0 0 14px;font-size:12.5px;color:#8b93a3}
+.sheet .sub{margin:0 0 10px;font-size:12.5px;color:#8b93a3}
+.sheet .subj{margin:0 0 12px;padding:9px 12px;background:#e8f1fd;border:1px solid #c3dcf8;
+  border-radius:9px;font-size:13px;line-height:1.6;color:#0b5c8f;word-break:break-all}
+.sheet .subj b{color:#007BC0}
+.sheet .note{margin:0 0 12px;padding:11px 13px;background:#fff5e6;border:1px solid #f0d4a8;
+  border-radius:9px;font-size:12.5px;line-height:1.7;color:#8a5a00}
+.sheet .note b{color:#7a4f00}
+.sheet .row + .row{margin-top:8px}
 .sheet pre{margin:0 0 14px;padding:14px;background:#f7f9fb;border:1px solid #e3e6eb;
   border-radius:10px;font-size:13.5px;line-height:1.85;font-family:Consolas,"Courier New",monospace;
   white-space:pre-wrap;word-break:break-all;color:#14171f}
@@ -108,8 +115,8 @@ input[type=number]::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
   </div>
 
   <div class="wxbar" id="wxbar">
-    <b>如果点了没反应，说明当前浏览器没调起邮箱。</b>
-    <div class="tip">可以点右上角「···」→ <b>「在浏览器打开」</b> 再试，或点下方按钮复制内容手动发送。</div>
+    <b>苹果手机微信无法自动带入邮件内容。</b>
+    <div class="tip">请点右上角「···」→ <b>「在浏览器打开」</b>，就能自动填好并发送。也可点下方按钮分别复制主题和内容，粘贴到邮件里。</div>
   </div>
 
   <div class="panel">
@@ -157,10 +164,22 @@ input[type=number]::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
   <div class="sheet">
     <h2>邮件内容预览</h2>
     <p class="sub" id="sheetSub"></p>
+    <p class="subj" id="sheetSubj"></p>
+    <div class="note" id="sheetNote"></div>
     <pre id="previewText"></pre>
+    <div id="manualCopy" style="display:none;margin-bottom:12px">
+      <div class="note" style="margin-bottom:8px">请长按下面的文字全选后复制：</div>
+      <textarea id="manualCopyText" readonly
+        style="width:100%;min-height:96px;padding:12px;font-size:13.5px;line-height:1.7;
+               font-family:Consolas,monospace;border:1.5px solid #c3dcf8;border-radius:9px;
+               background:#fff;color:#14171f;resize:vertical"></textarea>
+    </div>
     <div class="row">
+      <button type="button" id="copySubjectBtn">复制主题</button>
       <button type="button" id="copyBtn">复制内容</button>
-      <button type="button" class="pri" id="mailBtn">打开邮箱发送</button>
+    </div>
+    <div class="row">
+      <button type="button" class="pri" id="mailBtn">打开邮箱</button>
     </div>
     <button type="button" class="close" id="closeBtn">返回修改</button>
   </div>
@@ -186,6 +205,7 @@ input[type=number]::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
   var mask = document.getElementById('mask');
   var previewText = document.getElementById('previewText');
   var sheetSub = document.getElementById('sheetSub');
+  var sheetSubj = document.getElementById('sheetSubj');
 
   function showMsg(t, k) {
     msgEl.className = 'msg ' + k;
@@ -198,7 +218,8 @@ input[type=number]::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
     state.action = a;
     btnOut.className = (a === 'out') ? 'on-out' : '';
     btnIn.className = (a === 'in') ? 'on-in' : '';
-    sendBtn.textContent = (a === 'out') ? '生成出库邮件并发送' : '生成入库邮件并发送';
+    var act = (a === 'out') ? '出库' : '入库';
+    sendBtn.textContent = IOS_WECHAT ? ('生成' + act + '邮件内容') : ('生成' + act + '邮件并发送');
     hideMsg();
     loadSugg();
   }
@@ -301,16 +322,41 @@ input[type=number]::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
            '&body=' + encodeURIComponent(buildBody(v));
   }
 
+  // 只带收件人，不带任何参数——iOS 微信对 mailto 参数解析有 bug，
+  // 会把 ?subject=...&body=... 整串当成地址的一部分，导致地址错乱。
+  function mailtoBare() {
+    return 'mailto:' + ADMIN;
+  }
+
+  // iOS 微信：UA 同时含 MicroMessenger 和 iPhone/iPad，不含 Android
+  var UA = navigator.userAgent;
+  var IS_WECHAT = /MicroMessenger/i.test(UA);
+  var IS_IOS = /iPhone|iPad|iPod/i.test(UA);
+  var IS_ANDROID = /Android/i.test(UA);
+  var IOS_WECHAT = IS_IOS && IS_WECHAT;
+
   function openPreview(v) {
-    previewText.textContent = '主题：' + buildSubject(v) + '\n\n' + buildBody(v);
+    sheetSubj.textContent = buildSubject(v);
     sheetSub.textContent = '收件人：' + ADMIN;
+    previewText.textContent = buildBody(v);
+
+    var noteEl = document.getElementById('sheetNote');
+    var mailBtnEl = document.getElementById('mailBtn');
+    if (IOS_WECHAT) {
+      noteEl.style.display = 'block';
+      noteEl.innerHTML = '<b>苹果手机微信的限制：</b>微信里无法把主题和内容自动带入邮箱。<br>' +
+        '<b>最稳的办法：</b>点右上角「···」→「在浏览器打开」，在 Safari 里会自动填好。<br>' +
+        '<b>不转浏览器：</b>先点下方两个按钮分别复制主题、复制内容，再点「先打开空白邮件」粘贴。';
+      mailBtnEl.textContent = '先打开空白邮件';
+    } else {
+      noteEl.style.display = 'none';
+      mailBtnEl.textContent = '打开邮箱发送';
+    }
+
     mask.classList.add('show');
     state.pending = v;
   }
   function closePreview() { mask.classList.remove('show'); }
-
-  // 微信 UA 仅用于显示提示条（不同手机微信可能支持 mailto，不再强制拦截）
-  var IS_WECHAT = /MicroMessenger/i.test(navigator.userAgent);
 
   function submit() {
     hideMsg();
@@ -319,6 +365,12 @@ input[type=number]::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
 
     rememberWho();
     rememberLoc(v.loc);
+
+    // iOS 微信无法正确传递 mailto 参数，直接走预览 + 复制流程
+    if (IOS_WECHAT) {
+      openPreview(v);
+      return;
+    }
 
     var takenOver = false;
     function onHide() { if (document.hidden) takenOver = true; }
@@ -335,7 +387,7 @@ input[type=number]::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
     setTimeout(function () {
       document.removeEventListener('visibilitychange', onHide);
       if (!takenOver && !document.hidden) {
-        showMsg('邮箱没有自动打开。可以点下方「先看看邮件内容」复制后手动发送。', 'info');
+        showMsg('邮箱没有自动打开。点下方「先看看邮件内容」可复制后手动发送。', 'info');
         if (IS_WECHAT) { document.getElementById('wxbar').classList.add('show'); }
       }
     }, 2000);
@@ -363,24 +415,45 @@ input[type=number]::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
   });
 
   document.getElementById('mailBtn').addEventListener('click', function () {
-    if (state.pending) { window.location.href = mailtoUrl(state.pending); }
+    if (!state.pending) return;
+    window.location.href = IOS_WECHAT ? mailtoBare() : mailtoUrl(state.pending);
+  });
+
+  document.getElementById('copySubjectBtn').addEventListener('click', function () {
+    var btn = this;
+    copyText(buildSubject(state.pending), btn, '复制主题');
   });
 
   document.getElementById('copyBtn').addEventListener('click', function () {
     var btn = this;
-    var txt = previewText.textContent;
+    copyText(buildBody(state.pending), btn, '复制内容');
+  });
+
+  function copyText(txt, btn, label) {
     function done() {
       btn.textContent = '已复制';
-      setTimeout(function () { btn.textContent = '复制内容'; }, 1500);
+      setTimeout(function () { btn.textContent = label; }, 1600);
+    }
+    function fail() {
+      // 复制失败：把内容放进可选中的框，让用户长按手动复制
+      var box = document.getElementById('manualCopy');
+      var area = document.getElementById('manualCopyText');
+      box.style.display = 'block';
+      area.value = txt;
+      area.focus();
+      area.select();
+      area.setSelectionRange(0, txt.length);
+      btn.textContent = '请手动复制';
+      setTimeout(function () { btn.textContent = label; }, 2500);
     }
     if (navigator.clipboard && navigator.clipboard.writeText) {
       navigator.clipboard.writeText(txt).then(done).catch(function () {
-        fallbackCopy(txt); done();
+        if (fallbackCopy(txt)) { done(); } else { fail(); }
       });
     } else {
-      fallbackCopy(txt); done();
+      if (fallbackCopy(txt)) { done(); } else { fail(); }
     }
-  });
+  }
 
   function fallbackCopy(txt) {
     var ta = document.createElement('textarea');
@@ -389,8 +462,10 @@ input[type=number]::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
     ta.style.left = '-9999px';
     document.body.appendChild(ta);
     ta.select();
-    try { document.execCommand('copy'); } catch (e) {}
+    var ok = false;
+    try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
     document.body.removeChild(ta);
+    return ok;
   }
 
   document.getElementById('closeBtn').addEventListener('click', closePreview);
@@ -402,6 +477,10 @@ input[type=number]::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
   } catch (e) {}
 
   setAction('out');
+
+  if (IOS_WECHAT) {
+    document.getElementById('wxbar').classList.add('show');
+  }
 
   if (!whoEl.value) { whoEl.focus(); } else { locEl.focus(); }
 })();
