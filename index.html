@@ -123,8 +123,8 @@ input[type=number]::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
   </div>
 
   <div class="wxbar" id="wxbar">
-    <b>苹果手机微信无法自动带入邮件内容。</b>
-    <div class="tip">可以点右上角「···」→ <b>「在浏览器打开」</b>，在 Safari 里全自动。也可以在弹窗里点一次「复制并打开邮箱」，粘贴即可。</div>
+    <b>苹果手机请在浏览器里打开。</b>
+    <div class="tip">点右上角「···」→ <b>「在浏览器打开」</b>，在 Safari 里会自动填好主题和正文，直接发送即可。</div>
   </div>
 
   <div class="panel">
@@ -193,7 +193,7 @@ input[type=number]::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
     <div class="row">
       <button type="button" class="pri" id="copyAllBtn">复制并打开邮箱</button>
     </div>
-    <div class="row">
+    <div class="row" id="iosFallbackRow" style="display:none">
       <button type="button" id="copySubjectBtn">只复制主题</button>
       <button type="button" id="copyBtn">只复制正文</button>
     </div>
@@ -381,9 +381,8 @@ input[type=number]::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
     var noteEl = document.getElementById('sheetNote');
     if (IOS_WECHAT) {
       noteEl.style.display = 'block';
-      noteEl.innerHTML = '<b>苹果手机微信的限制：</b>微信里无法自动带入主题和内容。<br>' +
-        '<b>最省事：</b>点右上角「···」→「在浏览器打开」，在 Safari 里全自动。<br>' +
-        '<b>就在这里发：</b>点下方「复制并打开邮箱」，在主题栏长按粘贴（主题和正文会一起粘进去）；若只粘到主题，再点「只复制正文」粘一次。';
+      noteEl.innerHTML = '<b>苹果微信无法直接发邮件。</b><br>请点右上角「···」→ <b>「在浏览器打开」</b>，在 Safari 里会自动填好主题和正文，直接发送。';
+      document.getElementById('iosFallbackRow').style.display = 'none';
     } else {
       noteEl.style.display = 'none';
     }
