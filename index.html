@@ -48,8 +48,16 @@ input[type=number]{-moz-appearance:textfield}
 input[type=number]::-webkit-inner-spin-button,
 input[type=number]::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
 
-.sugg{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
-.sugg button{padding:8px 13px;font-size:13.5px;border-radius:9px;font-family:inherit;
+/* 库位三段输入 */
+.loc3{display:flex;align-items:center;gap:7px}
+.loc3 input{flex:1 1 0;width:0;min-width:0;padding:15px 6px;font-size:17px;text-align:center;
+  font-family:inherit;border:1.5px solid #d8dde5;border-radius:12px;background:#fff;
+  color:#14171f;-webkit-appearance:none;appearance:none}
+.loc3 input:focus{outline:none;border-color:#007BC0;box-shadow:0 0 0 3px rgba(0,123,192,.13)}
+.loc3 input::placeholder{color:#a8b0bd;font-size:13.5px}
+.loc3 .dash{flex:none;color:#a8b0bd;font-size:15px;font-weight:600}
+
+.sugg{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}.sugg button{padding:8px 13px;font-size:13.5px;border-radius:9px;font-family:inherit;
   border:1px solid #e3e6eb;background:#f7f9fb;color:#5b6373;cursor:pointer}
 .sugg button:active{background:#e8f1fd;border-color:#c3dcf8}
 .hint{font-size:12px;color:#8b93a3;margin-top:8px;line-height:1.65}
@@ -116,7 +124,7 @@ input[type=number]::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
 
   <div class="wxbar" id="wxbar">
     <b>苹果手机微信无法自动带入邮件内容。</b>
-    <div class="tip">请点右上角「···」→ <b>「在浏览器打开」</b>，就能自动填好并发送。也可点下方按钮分别复制主题和内容，粘贴到邮件里。</div>
+    <div class="tip">可以点右上角「···」→ <b>「在浏览器打开」</b>，在 Safari 里全自动。也可以在弹窗里点一次「复制并打开邮箱」，粘贴即可。</div>
   </div>
 
   <div class="panel">
@@ -127,10 +135,18 @@ input[type=number]::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
 
     <div class="field">
       <label>库位号<span class="req">*</span></label>
-      <input type="text" id="loc" placeholder="如 01-17-28 或 01-17-28-01"
-             autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="next">
+      <div class="loc3">
+        <input type="text" id="loc1" inputmode="numeric" maxlength="2" placeholder="货柜"
+               autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false">
+        <span class="dash">-</span>
+        <input type="text" id="loc2" inputmode="numeric" maxlength="2" placeholder="格位"
+               autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false">
+        <span class="dash">-</span>
+        <input type="text" id="loc3" inputmode="numeric" maxlength="4" placeholder="子格位"
+               autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false">
+      </div>
       <div class="sugg" id="sugg"></div>
-      <div class="hint">格式：货柜-格位，可带子格位（输 011728 会自动补横线）</div>
+      <div class="hint">三段分开填，不用输横线。子格位可留空（填 4 位会拆成两段）</div>
     </div>
 
     <div class="field">
@@ -175,11 +191,11 @@ input[type=number]::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
                background:#fff;color:#14171f;resize:vertical"></textarea>
     </div>
     <div class="row">
-      <button type="button" id="copySubjectBtn">复制主题</button>
-      <button type="button" id="copyBtn">复制内容</button>
+      <button type="button" class="pri" id="copyAllBtn">复制并打开邮箱</button>
     </div>
     <div class="row">
-      <button type="button" class="pri" id="mailBtn">打开邮箱</button>
+      <button type="button" id="copySubjectBtn">只复制主题</button>
+      <button type="button" id="copyBtn">只复制正文</button>
     </div>
     <button type="button" class="close" id="closeBtn">返回修改</button>
   </div>
@@ -195,7 +211,9 @@ input[type=number]::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
   var state = { action: 'out', pending: null };
 
   var whoEl = document.getElementById('who');
-  var locEl = document.getElementById('loc');
+  var loc1El = document.getElementById('loc1');
+  var loc2El = document.getElementById('loc2');
+  var loc3El = document.getElementById('loc3');
   var qtyEl = document.getElementById('qty');
   var btnOut = document.getElementById('btnOut');
   var btnIn = document.getElementById('btnIn');
@@ -226,6 +244,26 @@ input[type=number]::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
 
   function storeKey() { return 'megalift.loc.' + state.action; }
 
+  // 把 "01-17-28-01" 拆回三段输入框
+  function fillLoc(loc) {
+    var p = (loc || '').split('-');
+    loc1El.value = p[0] || '';
+    loc2El.value = p[1] || '';
+    if (p.length >= 4) { loc3El.value = p[2] + p[3]; }
+    else { loc3El.value = p[2] || ''; }
+  }
+
+  // 读三段拼回标准格式；单段四位（如 2801）拆成 28-01
+  function readLoc() {
+    var a = (loc1El.value || '').replace(/\D/g, '');
+    var b = (loc2El.value || '').replace(/\D/g, '');
+    var c = (loc3El.value || '').replace(/\D/g, '');
+    var parts = [a, b];
+    if (c.length === 4) { parts.push(c.slice(0, 2), c.slice(2, 4)); }
+    else if (c.length > 0) { parts.push(c); }
+    return parts.join('-');
+  }
+
   function loadSugg() {
     var list = [];
     try { list = JSON.parse(localStorage.getItem(storeKey()) || '[]'); } catch (e) { list = []; }
@@ -236,7 +274,7 @@ input[type=number]::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
       b.type = 'button';
       b.textContent = v;
       b.addEventListener('click', function () {
-        locEl.value = v;
+        fillLoc(v);
         hideMsg();
         qtyEl.focus();
       });
@@ -263,32 +301,32 @@ input[type=number]::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
     if (/^\d{8}$/.test(v)) return v.slice(0, 2) + '-' + v.slice(2, 4) + '-' + v.slice(4, 6) + '-' + v.slice(6, 8);
     return v;
   }
-
   function validate() {
     var who = whoEl.value.trim();
-    var loc = normalizeLoc(locEl.value);
+    var loc = readLoc();
     var qty = parseInt(qtyEl.value, 10);
 
     if (!who) { showMsg('请填写姓名', 'err'); whoEl.focus(); return null; }
-    if (!loc) { showMsg('请填写库位号', 'err'); locEl.focus(); return null; }
+
+    var a = (loc1El.value || '').replace(/\D/g, '');
+    var b = (loc2El.value || '').replace(/\D/g, '');
+    if (!a) { showMsg('请填写货柜号（第一段）', 'err'); loc1El.focus(); return null; }
+    if (!b) { showMsg('请填写格位号（第二段）', 'err'); loc2El.focus(); return null; }
 
     var segs = loc.split('-');
-    if (segs.length !== 3 && segs.length !== 4) {
-      showMsg('库位号格式应为 01-17-28 或 01-17-28-01', 'err');
-      locEl.focus(); return null;
+    if (segs.length < 2 || segs.length > 4) {
+      showMsg('库位格式应为「货柜-格位」或「货柜-格位-子格位」', 'err'); loc2El.focus(); return null;
     }
     for (var i = 0; i < segs.length; i++) {
       if (!/^\d{1,3}$/.test(segs[i])) {
-        showMsg('库位号每一段必须是数字', 'err');
-        locEl.focus(); return null;
+        showMsg('库位每一段都要是数字', 'err');
+        return null;
       }
     }
     if (!qty || qty <= 0) {
-      showMsg('数量必须是大于 0 的整数', 'err');
-      qtyEl.focus(); return null;
+      showMsg('数量必须是大于 0 的整数', 'err'); qtyEl.focus(); return null;
     }
 
-    locEl.value = loc;
     return { who: who, loc: loc, qty: qty };
   }
 
@@ -341,16 +379,13 @@ input[type=number]::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
     previewText.textContent = buildBody(v);
 
     var noteEl = document.getElementById('sheetNote');
-    var mailBtnEl = document.getElementById('mailBtn');
     if (IOS_WECHAT) {
       noteEl.style.display = 'block';
-      noteEl.innerHTML = '<b>苹果手机微信的限制：</b>微信里无法把主题和内容自动带入邮箱。<br>' +
-        '<b>最稳的办法：</b>点右上角「···」→「在浏览器打开」，在 Safari 里会自动填好。<br>' +
-        '<b>不转浏览器：</b>先点下方两个按钮分别复制主题、复制内容，再点「先打开空白邮件」粘贴。';
-      mailBtnEl.textContent = '先打开空白邮件';
+      noteEl.innerHTML = '<b>苹果手机微信的限制：</b>微信里无法自动带入主题和内容。<br>' +
+        '<b>最省事：</b>点右上角「···」→「在浏览器打开」，在 Safari 里全自动。<br>' +
+        '<b>就在这里发：</b>点下方「复制并打开邮箱」，在主题栏长按粘贴（主题和正文会一起粘进去）；若只粘到主题，再点「只复制正文」粘一次。';
     } else {
       noteEl.style.display = 'none';
-      mailBtnEl.textContent = '打开邮箱发送';
     }
 
     mask.classList.add('show');
@@ -397,10 +432,22 @@ input[type=number]::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
   btnIn.addEventListener('click', function () { setAction('in'); });
 
   whoEl.addEventListener('input', hideMsg);
-  locEl.addEventListener('input', hideMsg);
+  loc1El.addEventListener('input', hideMsg);
+  loc2El.addEventListener('input', hideMsg);
+  loc3El.addEventListener('input', hideMsg);
   qtyEl.addEventListener('input', hideMsg);
 
-  locEl.addEventListener('blur', function () { locEl.value = normalizeLoc(locEl.value); });
+  // 只允许数字，满位数自动跳到下一格
+  function digitsOnly(el, maxLen, nextEl) {
+    el.addEventListener('input', function () {
+      var v = el.value.replace(/\D/g, '').slice(0, maxLen);
+      if (el.value !== v) el.value = v;
+      if (nextEl && v.length >= maxLen) { nextEl.focus(); nextEl.select && nextEl.select(); }
+    });
+  }
+  digitsOnly(loc1El, 2, loc2El);
+  digitsOnly(loc2El, 2, loc3El);
+  digitsOnly(loc3El, 4, null);
 
   qtyEl.addEventListener('keydown', function (e) {
     if (e.key === 'Enter') { e.preventDefault(); qtyEl.blur(); submit(); }
@@ -414,37 +461,46 @@ input[type=number]::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
     openPreview(v);
   });
 
-  document.getElementById('mailBtn').addEventListener('click', function () {
-    if (!state.pending) return;
-    window.location.href = IOS_WECHAT ? mailtoBare() : mailtoUrl(state.pending);
-  });
-
   document.getElementById('copySubjectBtn').addEventListener('click', function () {
     var btn = this;
-    copyText(buildSubject(state.pending), btn, '复制主题');
+    if (!state.pending) return;
+    copyText(buildSubject(state.pending), btn, '只复制主题');
   });
 
   document.getElementById('copyBtn').addEventListener('click', function () {
     var btn = this;
-    copyText(buildBody(state.pending), btn, '复制内容');
+    if (!state.pending) return;
+    copyText(buildBody(state.pending), btn, '只复制正文');
   });
 
-  function copyText(txt, btn, label) {
+  // 一键：复制「主题 + 空行 + 正文」，随即打开邮箱
+  document.getElementById('copyAllBtn').addEventListener('click', function () {
+    var btn = this;
+    if (!state.pending) return;
+    var txt = buildSubject(state.pending) + '\n\n' + buildBody(state.pending);
+    copyText(txt, btn, '复制并打开邮箱', function () {
+      setTimeout(function () {
+        window.location.href = IOS_WECHAT ? mailtoBare() : mailtoUrl(state.pending);
+      }, 400);
+    });
+  });
+
+  function copyText(txt, btn, label, onDone) {
     function done() {
       btn.textContent = '已复制';
+      if (onDone) { onDone(); }
       setTimeout(function () { btn.textContent = label; }, 1600);
     }
     function fail() {
-      // 复制失败：把内容放进可选中的框，让用户长按手动复制
       var box = document.getElementById('manualCopy');
       var area = document.getElementById('manualCopyText');
       box.style.display = 'block';
       area.value = txt;
       area.focus();
       area.select();
-      area.setSelectionRange(0, txt.length);
-      btn.textContent = '请手动复制';
-      setTimeout(function () { btn.textContent = label; }, 2500);
+      try { area.setSelectionRange(0, txt.length); } catch (e) {}
+      btn.textContent = '请长按复制';
+      setTimeout(function () { btn.textContent = label; }, 3000);
     }
     if (navigator.clipboard && navigator.clipboard.writeText) {
       navigator.clipboard.writeText(txt).then(done).catch(function () {
@@ -482,7 +538,7 @@ input[type=number]::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
     document.getElementById('wxbar').classList.add('show');
   }
 
-  if (!whoEl.value) { whoEl.focus(); } else { locEl.focus(); }
+  if (!whoEl.value) { whoEl.focus(); } else { loc1El.focus(); }
 })();
 </script>
 </body>
