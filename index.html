@@ -108,9 +108,8 @@ input[type=number]::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
   </div>
 
   <div class="wxbar" id="wxbar">
-    <b>当前在微信里打开，无法直接调起邮箱。</b>
-    <div class="tip">请点右上角「···」→ 选择<b>「在浏览器打开」</b>，就能正常发送邮件了。</div>
-    <div class="tip">也可以直接点下面按钮，复制内容后粘贴到邮件里发送。</div>
+    <b>如果点了没反应，说明当前浏览器没调起邮箱。</b>
+    <div class="tip">可以点右上角「···」→ <b>「在浏览器打开」</b> 再试，或点下方按钮复制内容手动发送。</div>
   </div>
 
   <div class="panel">
@@ -310,7 +309,7 @@ input[type=number]::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
   }
   function closePreview() { mask.classList.remove('show'); }
 
-  // 微信内置浏览器拦截 mailto，需引导到外部浏览器
+  // 微信 UA 仅用于显示提示条（不同手机微信可能支持 mailto，不再强制拦截）
   var IS_WECHAT = /MicroMessenger/i.test(navigator.userAgent);
 
   function submit() {
@@ -321,23 +320,25 @@ input[type=number]::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
     rememberWho();
     rememberLoc(v.loc);
 
-    if (IS_WECHAT) {
-      openPreview(v);
-      return;
-    }
+    var takenOver = false;
+    function onHide() { if (document.hidden) takenOver = true; }
+    document.addEventListener('visibilitychange', onHide);
 
     try {
       window.location.href = mailtoUrl(v);
     } catch (e) {
+      document.removeEventListener('visibilitychange', onHide);
       openPreview(v);
       return;
     }
 
     setTimeout(function () {
-      if (!document.hidden) {
-        showMsg('如果邮箱没有自动打开，点下方「先看看邮件内容」复制后手动发送。', 'info');
+      document.removeEventListener('visibilitychange', onHide);
+      if (!takenOver && !document.hidden) {
+        showMsg('邮箱没有自动打开。可以点下方「先看看邮件内容」复制后手动发送。', 'info');
+        if (IS_WECHAT) { document.getElementById('wxbar').classList.add('show'); }
       }
-    }, 2200);
+    }, 2000);
   }
 
   btnOut.addEventListener('click', function () { setAction('out'); });
@@ -401,11 +402,6 @@ input[type=number]::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
   } catch (e) {}
 
   setAction('out');
-
-  if (IS_WECHAT) {
-    document.getElementById('wxbar').classList.add('show');
-    sendBtn.textContent = '生成邮件内容';
-  }
 
   if (!whoEl.value) { whoEl.focus(); } else { locEl.focus(); }
 })();
