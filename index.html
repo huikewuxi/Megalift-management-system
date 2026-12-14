@@ -136,17 +136,17 @@ input[type=number]::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
     <div class="field">
       <label>库位号<span class="req">*</span></label>
       <div class="loc3">
-        <input type="text" id="loc1" inputmode="numeric" maxlength="2" placeholder="货柜"
-               autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false">
+        <input type="text" id="loc1" inputmode="numeric" maxlength="2" placeholder="货柜号"
+               autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" aria-label="货柜号">
         <span class="dash">-</span>
-        <input type="text" id="loc2" inputmode="numeric" maxlength="2" placeholder="格位"
-               autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false">
+        <input type="text" id="loc2" inputmode="numeric" maxlength="2" placeholder="层数"
+               autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" aria-label="层数">
         <span class="dash">-</span>
-        <input type="text" id="loc3" inputmode="numeric" maxlength="4" placeholder="子格位"
-               autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false">
+        <input type="text" id="loc3" inputmode="numeric" maxlength="4" placeholder="格位"
+               autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" aria-label="格位">
       </div>
       <div class="sugg" id="sugg"></div>
-      <div class="hint">三段分开填，不用输横线。子格位可留空（填 4 位会拆成两段）</div>
+      <div class="hint">三段分开填，不用输横线。格位可留空（填 4 位会拆成两段）</div>
     </div>
 
     <div class="field">
@@ -310,8 +310,8 @@ input[type=number]::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
 
     var a = (loc1El.value || '').replace(/\D/g, '');
     var b = (loc2El.value || '').replace(/\D/g, '');
-    if (!a) { showMsg('请填写货柜号（第一段）', 'err'); loc1El.focus(); return null; }
-    if (!b) { showMsg('请填写格位号（第二段）', 'err'); loc2El.focus(); return null; }
+    if (!a) { showMsg('请填写货柜号', 'err'); loc1El.focus(); return null; }
+    if (!b) { showMsg('请填写层数', 'err'); loc2El.focus(); return null; }
 
     var segs = loc.split('-');
     if (segs.length < 2 || segs.length > 4) {
