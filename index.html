@@ -206,7 +206,7 @@ input[type=number]::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
   'use strict';
 
   var ADMIN = 'ke.hui@cn.bosch.com';
-  var SUBJECT_PREFIX = '[Megalift] ';
+  var SUBJECT_PREFIX = '手机端扫码 ';
 
   var state = { action: 'out', pending: null };
 
@@ -341,23 +341,36 @@ input[type=number]::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
   function actLabel() { return (state.action === 'in') ? '入库' : '出库'; }
 
   function buildSubject(v) {
-    return SUBJECT_PREFIX + actLabel() + ' - ' + v.loc + ' - ' + v.qty + '件';
+    return SUBJECT_PREFIX + actLabel() + ' ' + v.loc + ' ' + v.qty + '件 ' + v.who;
   }
 
+  // 正文：固定标签行，便于系统自动解析
   function buildBody(v) {
     return [
+      '【手机端扫码登记】',
       '姓名：' + v.who,
-      '库位号：' + v.loc,
       '操作：' + actLabel(),
+      '库位号：' + v.loc,
       '数量：' + v.qty,
       '时间：' + nowStr()
     ].join('\n');
   }
 
+  // 系统启动链接：指向 start.vbs（点「打开」后自动启动系统）
+  // 共享盘路径，所有装了系统的电脑都能用
+  var SYSTEM_URL = 'file:///\\\\bosch.com\\dfsrb\\DfsCN\\LOC\\Wx\\Dept\\TEF\\20_TEF1_Process_Engineering\\04_TEF1.2\\02_Tooling%20workshop\\01_General\\05_Workshop%20management\\23_Megalift%20management\\start.vbs';
+
+  function buildBodyWithLink(v) {
+    return buildBody(v) + '\n\n' +
+      '── 系统入口 ──\n' +
+      '点击下方链接启动系统，确认后自动完成本单出入库：\n' +
+      SYSTEM_URL;
+  }
+
   function mailtoUrl(v) {
     return 'mailto:' + ADMIN +
            '?subject=' + encodeURIComponent(buildSubject(v)) +
-           '&body=' + encodeURIComponent(buildBody(v));
+           '&body=' + encodeURIComponent(buildBodyWithLink(v));
   }
 
   // 只带收件人，不带任何参数——iOS 微信对 mailto 参数解析有 bug，
@@ -376,7 +389,7 @@ input[type=number]::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
   function openPreview(v) {
     sheetSubj.textContent = buildSubject(v);
     sheetSub.textContent = '收件人：' + ADMIN;
-    previewText.textContent = buildBody(v);
+    previewText.textContent = buildBodyWithLink(v);
 
     var noteEl = document.getElementById('sheetNote');
     if (IOS_WECHAT) {
@@ -469,14 +482,14 @@ input[type=number]::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
   document.getElementById('copyBtn').addEventListener('click', function () {
     var btn = this;
     if (!state.pending) return;
-    copyText(buildBody(state.pending), btn, '只复制正文');
+    copyText(buildBodyWithLink(state.pending), btn, '只复制正文');
   });
 
   // 一键：复制「主题 + 空行 + 正文」，随即打开邮箱
   document.getElementById('copyAllBtn').addEventListener('click', function () {
     var btn = this;
     if (!state.pending) return;
-    var txt = buildSubject(state.pending) + '\n\n' + buildBody(state.pending);
+    var txt = buildSubject(state.pending) + '\n\n' + buildBodyWithLink(state.pending);
     copyText(txt, btn, '复制并打开邮箱', function () {
       setTimeout(function () {
         window.location.href = IOS_WECHAT ? mailtoBare() : mailtoUrl(state.pending);
